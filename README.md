@@ -5,7 +5,7 @@
 Automated API tests for an online shop REST API ([DummyJSON](https://dummyjson.com/docs)):
 authentication, products, cart and users, with positive, negative and security scenarios.
 
-**46 tests** · Playwright API testing · TypeScript · JSON schema validation · GitHub Actions
+**51 tests** · Playwright API testing · TypeScript · JSON schema validation · GitHub Actions
 
 ## What is tested
 
@@ -17,6 +17,7 @@ authentication, products, cart and users, with positive, negative and security s
 | Users | create, get, update, delete, missing required fields, invalid email |
 | Token security | no token, malformed token, tampered signature, forged payload (other user id), **expired token**, SQL-injection-style login |
 | HTTP methods | GET, POST, PUT, PATCH, DELETE |
+| Response times | each key endpoint answers within 2 s (`MAX_RESPONSE_MS`), 10 parallel requests all succeed |
 
 ## Bugs found
 
