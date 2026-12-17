@@ -1,0 +1,22 @@
+{
+  "name": "ecommerce-api-tests",
+  "version": "1.0.0",
+  "description": "API test automation for an e-commerce REST API (DummyJSON) with Playwright + TypeScript",
+  "scripts": {
+    "test": "playwright test",
+    "test:smoke": "playwright test --grep @smoke",
+    "typecheck": "tsc -p .",
+    "report": "playwright show-report"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "type": "commonjs",
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12",
+    "ajv": "^8.20.0",
+    "typescript": "^7.0.2"
+  },
+  "private": true
+}
