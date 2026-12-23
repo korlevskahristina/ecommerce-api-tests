@@ -84,3 +84,42 @@ export const errorSchema = {
   required: ['message'],
   properties: { message: { type: 'string', minLength: 1 } },
 } as const;
+
+export const cartListSchema = {
+  type: 'object',
+  required: ['carts', 'total', 'skip', 'limit'],
+  properties: {
+    carts: { type: 'array', items: cartSchema },
+    total: { type: 'integer' },
+    skip: { type: 'integer' },
+    limit: { type: 'integer' },
+  },
+} as const;
+
+export const userListSchema = {
+  type: 'object',
+  required: ['users', 'total', 'skip', 'limit'],
+  properties: {
+    users: { type: 'array' },
+    total: { type: 'integer' },
+    skip: { type: 'integer' },
+    limit: { type: 'integer' },
+  },
+} as const;
+
+export const categoryListSchema = {
+  type: 'array',
+  minItems: 1,
+  items: {
+    type: 'object',
+    required: ['slug', 'name', 'url'],
+    properties: {
+      slug: { type: 'string', pattern: '^[a-z0-9-]+$' },
+      name: { type: 'string', minLength: 1 },
+      url: { type: 'string' },
+    },
+  },
+} as const;
+
+/** Fields a public user endpoint must never return. */
+export const sensitiveUserFields = ['password', 'ssn', 'bank'] as const;

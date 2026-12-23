@@ -6,6 +6,10 @@ export interface CartLine {
 }
 
 export class CartsClient extends BaseClient {
+  list(query: { limit?: number; skip?: number } = {}) {
+    return this.request.get('/carts', { params: query });
+  }
+
   getById(id: number) {
     return this.request.get(`/carts/${id}`);
   }

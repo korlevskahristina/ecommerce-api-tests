@@ -1,6 +1,15 @@
 import { BaseClient } from './BaseClient';
 
 export class UsersClient extends BaseClient {
+  search(q: string) {
+    return this.request.get('/users/search', { params: { q } });
+  }
+
+  /** key may be nested, e.g. 'hair.color'. */
+  filter(key: string, value: string, query: { limit?: number; select?: string } = {}) {
+    return this.request.get('/users/filter', { params: { key, value, ...query } });
+  }
+
   getById(id: number | string) {
     return this.request.get(`/users/${id}`);
   }

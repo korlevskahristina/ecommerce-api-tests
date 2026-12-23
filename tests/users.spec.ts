@@ -1,6 +1,6 @@
 import { test, expect } from '../src/fixtures';
 import { expectSchema } from '../src/utils/schema';
-import { userSchema } from '../src/schemas';
+import { userSchema, userListSchema, errorSchema, sensitiveUserFields } from '../src/schemas';
 
 const newUser = () => ({
   firstName: 'Ana',
@@ -28,6 +28,12 @@ test.describe('Users', () => {
     expectSchema(await res.json(), userSchema);
   });
 
+  test('user data does not expose the password or financial data', async ({ users }) => {
+    test.fail(true, 'BUG-004: user objects include password, SSN and card details');
+    const user = await (await users.getById(1)).json();
+    for (const field of sensitiveUserFields) expect(user, `field "${field}"`).not.toHaveProperty(field);
+  });
+
   test('user that does not exist returns 404', async ({ users }) => {
     const res = await users.getById(999_999);
     expect(res.status()).toBe(404);
@@ -45,6 +51,41 @@ test.describe('Users', () => {
     expect(await res.json()).toMatchObject({ id: 1, isDeleted: true });
   });
 
+  test('PATCH on a user that does not exist returns 404', async ({ users }) => {
+    const res = await users.update(999_999, { lastName: 'Nobody' });
+    expect(res.status()).toBe(404);
+    expectSchema(await res.json(), errorSchema);
+  });
+
+  test('DELETE on a user that does not exist returns 404', async ({ users }) => {
+    const res = await users.remove(999_999);
+    expect(res.status()).toBe(404);
+  });
+
+  test('search finds users by name', async ({ users }) => {
+    const res = await users.search('emily');
+    expect(res.status()).toBe(200);
+    const body = await res.json();
+    expectSchema(body, userListSchema);
+    expect(body.users.length).toBeGreaterThan(0);
+    for (const u of body.users) {
+      expect(`${u.firstName} ${u.lastName} ${u.username} ${u.email}`.toLowerCase()).toContain('emily');
+    }
+  });
+
+  test('search with no match returns an empty list', async ({ users }) => {
+    const body = await (await users.search('zzz-no-such-user')).json();
+    expect(body).toMatchObject({ users: [], total: 0 });
+  });
+
+  test('filter by a nested field returns only matching users', async ({ users }) => {
+    const body = await (await users.filter('hair.color', 'Brown', { limit: 0, select: 'hair' })).json();
+    expectSchema(body, userListSchema);
+    expect(body.users.length).toBe(body.total);
+    expect(body.total).toBeGreaterThan(0);
+    for (const u of body.users) expect(u.hair.color).toBe('Brown');
+  });
+
   /*
    * Known bug: the API accepts a user without any required fields and returns
    * 201 with empty strings. Expected: 400 with a validation message.
@@ -60,6 +101,19 @@ test.describe('Users', () => {
   test('creating a user with an invalid email is rejected', async ({ users }) => {
     test.fail(true, 'BUG-002: /users/add does not validate email format');
     const res = await users.add({ ...newUser(), email: 'not-an-email' });
+    expect(res.status()).toBe(400);
+  });
+
+  test('creating a user with an existing username and email is rejected', async ({ users }) => {
+    test.fail(true, 'BUG-010: /users/add accepts duplicate username and email');
+    const existing = await (await users.getById(1)).json();
+    const res = await users.add({ ...newUser(), username: existing.username, email: existing.email });
+    expect(res.status()).toBe(400);
+  });
+
+  test('creating a user with a negative age is rejected', async ({ users }) => {
+    test.fail(true, 'BUG-010: /users/add accepts a negative age');
+    const res = await users.add({ ...newUser(), age: -4 });
     expect(res.status()).toBe(400);
   });
 });
