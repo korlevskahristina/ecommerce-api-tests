@@ -16,7 +16,12 @@ export class AuthClient extends BaseClient {
     return this.request.get('/auth/me', { headers: this.headers() });
   }
 
-  refresh(refreshToken: string) {
-    return this.request.post('/auth/refresh', { data: { refreshToken } });
+  /** /auth/me with a raw Authorization header value, for testing header parsing. */
+  meWithAuthorization(value: string) {
+    return this.request.get('/auth/me', { headers: { Authorization: value } });
+  }
+
+  refresh(refreshToken?: string) {
+    return this.request.post('/auth/refresh', { data: refreshToken === undefined ? {} : { refreshToken } });
   }
 }

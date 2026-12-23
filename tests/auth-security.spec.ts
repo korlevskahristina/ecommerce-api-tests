@@ -1,5 +1,12 @@
 import { test, expect } from '../src/fixtures';
 import { env } from '../src/utils/env';
+import { sensitiveUserFields } from '../src/schemas';
+
+/** Builds an unsigned JWT ("alg": "none") with the given token's claims. */
+function unsignedToken(token: string): string {
+  const header = Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64url');
+  return `${header}.${token.split('.')[1]}.`;
+}
 
 /** Negative / security checks around the access token. */
 test.describe('Access token security', () => {
@@ -49,6 +56,43 @@ test.describe('Access token security', () => {
     const res = await auth.withToken(login.accessToken).me();
     expect(res.status()).toBe(401);
     expect((await res.json()).message).toMatch(/expired/i);
+  });
+
+  test('unsigned token (alg: none) does not give access', async ({ auth, accessToken }) => {
+    const res = await auth.withToken(unsignedToken(accessToken)).me();
+    expect(res.ok()).toBe(false);
+    expect(await res.json()).not.toHaveProperty('username');
+  });
+
+  test('unsigned token (alg: none) returns 401, not a server error', async ({ auth, accessToken }) => {
+    test.fail(true, 'BUG-011: alg=none token causes 500');
+    const res = await auth.withToken(unsignedToken(accessToken)).me();
+    expect(res.status()).toBe(401);
+  });
+
+  test('refresh token cannot be used as an access token', async ({ auth }) => {
+    test.fail(true, 'BUG-005: refresh token is accepted by /auth/me');
+    const { refreshToken } = await (await auth.login({ username: env.username, password: env.password })).json();
+    const res = await auth.withToken(refreshToken).me();
+    expect(res.status()).toBe(401);
+  });
+
+  test('access token cannot be used as a refresh token', async ({ auth, accessToken }) => {
+    test.fail(true, 'BUG-005: access token is accepted by /auth/refresh');
+    const res = await auth.refresh(accessToken);
+    expect(res.status()).toBe(403);
+  });
+
+  test('"bearer" scheme is case-insensitive (RFC 7235)', async ({ auth, accessToken }) => {
+    test.fail(true, 'BUG-011: lowercase "bearer" causes 500');
+    const res = await auth.meWithAuthorization(`bearer ${accessToken}`);
+    expect(res.status()).toBe(200);
+  });
+
+  test('/auth/me does not expose the password or financial data', async ({ auth, accessToken }) => {
+    test.fail(true, 'BUG-004: user objects include password, SSN and card details');
+    const me = await (await auth.withToken(accessToken).me()).json();
+    for (const field of sensitiveUserFields) expect(me, `field "${field}"`).not.toHaveProperty(field);
   });
 
   test('SQL-injection-style username does not log in', async ({ auth }) => {

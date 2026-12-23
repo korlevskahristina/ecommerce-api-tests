@@ -5,23 +5,24 @@
 Automated API tests for an online shop REST API ([DummyJSON](https://dummyjson.com/docs)):
 authentication, products, cart and users, with positive, negative and security scenarios.
 
-**51 tests** · Playwright API testing · TypeScript · JSON schema validation · GitHub Actions
+**117 tests** · Playwright API testing · TypeScript · JSON schema validation · GitHub Actions
 
 ## What is tested
 
 | Area | Scenarios |
 |------|-----------|
-| Authentication | valid login, invalid password, unknown user (same message, so no user enumeration), missing fields, refresh token |
-| Products | list, get by id, product doesn't exist (404), pagination boundaries, invalid query parameters, sorting, field selection, search, category filter |
-| Cart | add product, several products, update quantity, replace contents, remove cart, cart of a user, cart/user not found; **totals must add up** |
-| Users | create, get, update, delete, missing required fields, invalid email |
-| Token security | no token, malformed token, tampered signature, forged payload (other user id), **expired token**, SQL-injection-style login |
-| HTTP methods | GET, POST, PUT, PATCH, DELETE |
+| Authentication | valid login, invalid password, unknown user (same message, so no user enumeration), missing fields, case/whitespace, very long input, refresh token (valid, missing, invalid, tampered), `/auth/me` matches token claims |
+| Products | list, get by id, product doesn't exist (404), pagination boundaries (`limit=0`, negative values, walking all pages), sorting (price, title, invalid), field selection, search (no match, case, special characters), categories, **whole-catalog data integrity**, write validation |
+| Cart | add product, several products, update quantity, replace contents, remove cart, list, cart of a user, not found (GET/PUT/DELETE); **totals and discounts must add up**, lines match the product catalog; invalid quantity, unknown product, empty cart |
+| Users | create, get, update, delete, not found, search, filter by nested field, missing required fields, invalid email, duplicates, negative age, **no sensitive data exposed** |
+| Token security | no token, malformed token, tampered signature, forged payload (other user id), **unsigned `alg: none` token**, **refresh/access token confusion**, `bearer` scheme case, **expired token**, SQL-injection-style login |
+| HTTP | GET, POST, PUT, PATCH, DELETE; malformed JSON, form-encoded body, unknown route, unsupported method, JSON and security headers |
+| User journey | login → `/auth/me` → user's carts → search → add to cart (`@smoke`) |
 | Response times | each key endpoint answers within 2 s (`MAX_RESPONSE_MS`), 10 parallel requests all succeed |
 
 ## Bugs found
 
-The tests found 3 bugs in the API. Each is written up in [BUGS.md](BUGS.md) (steps, expected vs. actual, impact) and has a test
+The tests found 13 bugs in the API. Each is written up in [BUGS.md](BUGS.md) (steps, expected vs. actual, impact) and has a test
 marked `test.fail()`: the suite stays green while the bug exists and fails once it is fixed, as a reminder to update the test.
 
 | ID | Bug |
@@ -29,6 +30,16 @@ marked `test.fail()`: the suite stays green while the bug exists and fails once 
 | BUG-001 | `POST /users/add` accepts an empty body (201 instead of 400) |
 | BUG-002 | `POST /users/add` accepts an invalid email |
 | BUG-003 | A tampered access token causes `500` instead of `401` |
+| BUG-004 | **User data exposes password, SSN and card details** |
+| BUG-005 | **Refresh and access tokens are interchangeable** |
+| BUG-006 | **Cart accepts quantity 0 and negative quantities (negative totals)** |
+| BUG-007 | Cart silently drops a product that does not exist |
+| BUG-008 | New cart rounds discounted totals to whole units |
+| BUG-009 | `POST /products/add` accepts an invalid price |
+| BUG-010 | `POST /users/add` accepts duplicate username/email and negative age |
+| BUG-011 | Other invalid auth input (`alg: none`, lowercase `bearer`, negative lifetime) causes `500` |
+| BUG-012 | Unknown `sortBy` field is silently ignored |
+| BUG-013 | Unknown routes return an HTML page instead of JSON |
 
 ## How it's built
 

@@ -21,6 +21,16 @@ export class ProductsClient extends BaseClient {
     return this.request.get('/products/search', { params: { q } });
   }
 
+  /** Categories as objects: { slug, name, url }. */
+  categories() {
+    return this.request.get('/products/categories');
+  }
+
+  /** Category slugs only. */
+  categoryList() {
+    return this.request.get('/products/category-list');
+  }
+
   byCategory(category: string) {
     return this.request.get(`/products/category/${category}`);
   }

@@ -63,4 +63,57 @@ test.describe('Authentication', () => {
     const body = await res.json();
     expect(body.accessToken).toEqual(expect.any(String));
   });
+
+  test('/auth/me returns the user named in the token', async ({ auth, accessToken }) => {
+    const claims = JSON.parse(Buffer.from(accessToken.split('.')[1], 'base64url').toString());
+    const me = await (await auth.withToken(accessToken).me()).json();
+    expect(me.id).toBe(claims.id);
+    expect(me.username).toBe(claims.username);
+  });
+
+  // Documents current behaviour: usernames are case-insensitive, whitespace is not trimmed.
+  test('username is case-insensitive', async ({ auth }) => {
+    const res = await auth.login({ username: env.username.toUpperCase(), password: env.password });
+    expect(res.status()).toBe(200);
+    expect((await res.json()).username).toBe(env.username);
+  });
+
+  test('username with surrounding whitespace is rejected', async ({ auth }) => {
+    const res = await auth.login({ username: ` ${env.username} `, password: env.password });
+    expect(res.status()).toBe(400);
+  });
+
+  test('very long credentials are rejected without a server error', async ({ auth }) => {
+    const long = 'a'.repeat(10_000);
+    const res = await auth.login({ username: long, password: long });
+    expect(res.status()).toBe(400);
+    expectSchema(await res.json(), errorSchema);
+  });
+
+  test('negative token lifetime is rejected with 400', async ({ auth }) => {
+    test.fail(true, 'BUG-011: expiresInMins=-5 causes 500 with a misleading message');
+    const res = await auth.login({ username: env.username, password: env.password, expiresInMins: -5 });
+    expect(res.status()).toBe(400);
+  });
+
+  test.describe('refresh token errors', () => {
+    test('missing refresh token is rejected with 401', async ({ auth }) => {
+      const res = await auth.refresh();
+      expect(res.status()).toBe(401);
+      expectSchema(await res.json(), errorSchema);
+    });
+
+    test('invalid refresh token is rejected with 403', async ({ auth }) => {
+      const res = await auth.refresh('garbage');
+      expect(res.status()).toBe(403);
+      expect(await res.json()).not.toHaveProperty('accessToken');
+    });
+
+    test('refresh token with a tampered signature is rejected with 403', async ({ auth }) => {
+      const { refreshToken } = await (await auth.login({ username: env.username, password: env.password })).json();
+      const [header, payload] = refreshToken.split('.');
+      const res = await auth.refresh(`${header}.${payload}.tamperedSignature`);
+      expect(res.status()).toBe(403);
+    });
+  });
 });
